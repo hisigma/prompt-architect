@@ -358,7 +358,15 @@ assets/                 banners and screenshot
 
 ## Community
 
-Questions, setups, model recommendations: **[discord.gg/codenexus](https://discord.gg/codenexus)**
+<div align="center">
+
+Setups, runtime reports, model recommendations and prompt post-mortems happen here.
+
+[![Join the Discord](https://img.shields.io/badge/join%20the%20discord-codenexus-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/codenexus)
+
+[**discord.gg/codenexus →**](https://discord.gg/codenexus)
+
+</div>
 
 ## Contributing
 
@@ -375,6 +383,13 @@ MIT — see [LICENSE](LICENSE).
 
 If this saved you an evening of prompt wrangling, a ⭐ helps other people find it.
 
-[![Star History Chart](https://api.star-history.com/svg?repos=hisigma/prompt-architect&type=Date)](https://star-history.com/#hisigma/prompt-architect&Date)
+<a href="https://star-history.com/#hisigma/prompt-architect&amp;Date">
+  <img src="https://api.star-history.com/svg?repos=hisigma/prompt-architect&amp;type=Date" alt="Star history" width="620">
+</a>
+
+<br>
+<br>
+
+<sub>no stars yet? the chart fills in as people find it.</sub>
 
 </div>
