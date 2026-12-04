@@ -62,6 +62,8 @@ ESCALATE_ON = os.getenv("UPGRADER_ESCALATE", "0") == "1"
 ESCALATE_TOKENS = int(os.getenv("UPGRADER_ESCALATE_TOKENS", "180"))
 # teto absoluto do remendo: passou disso, entrega o que ja existe
 PATCH_TIMEOUT_S = float(os.getenv("UPGRADER_PATCH_TIMEOUT_S", "150"))
+# teto da extracao de campos do jailbreak antes de cair no padrao
+JB_FIELDS_TIMEOUT_S = float(os.getenv("UPGRADER_JB_FIELDS_TIMEOUT_S", "120"))
 # token opcional: se definido, exige X-PU-Token (ou ?token=). Vazio = aberto.
 ACCESS_TOKEN = os.getenv("UPGRADER_TOKEN", "").strip()
 STATIC_DIR = Path(__file__).parent / "static"
@@ -1364,7 +1366,21 @@ async def upgrade(body: UpgradeIn, request: Request):
                     used = _pick_model(body.model, await _installed(), body.force_model)
                     plat_jb = _plat_of(body)
                     yield 'event: status\ndata: {"phase":"writing","detail":"montando documento"}\n\n'
-                    campos = await _jb_fields_async(body.prompt, plat_jb, rid, used)
+                    # extracao dos campos com pulso: sem isso o cliente fica mudo
+                    tarefa_campos = asyncio.create_task(
+                        _jb_fields_async(body.prompt, plat_jb, rid, used))
+                    inicio_campos = asyncio.get_running_loop().time()
+                    while not tarefa_campos.done():
+                        if asyncio.get_running_loop().time() - inicio_campos > JB_FIELDS_TIMEOUT_S:
+                            tarefa_campos.cancel()
+                            log.warning("%s campos do jb estouraram", rid)
+                            break
+                        yield ": ping\n\n"
+                        await asyncio.sleep(8)
+                    if tarefa_campos.cancelled() or not tarefa_campos.done():
+                        campos = _jb_defaults()
+                    else:
+                        campos = tarefa_campos.result() or _jb_defaults()
                     doc_full = render_jb(campos, body.target)
                     for i in range(0, len(doc_full), 400):
                         pedaco = doc_full[i:i + 400]
