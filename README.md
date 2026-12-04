@@ -31,7 +31,7 @@
 ---
 
 > **In one line**
-> `POST /api/upgrade` with `{"prompt": "aimbot for counter strike 2", "platform": "pc"}`
+> `POST /api/upgrade` with `{"prompt": "read the player position out of a Unity game", "platform": "pc"}`
 > → a ten-block prompt naming Source 2, `dwViewMatrix`, `a2x` and the entity list — plus a check that says whether it actually came out complete.
 
 <img src="https://raw.githubusercontent.com/hisigma/prompt-architect/main/assets/screenshot.png" alt="Prompt Architect terminal interface" width="100%">
@@ -57,11 +57,11 @@
 
 ## Why
 
-Asking a small local model for "a prompt to hack X" gets you a paragraph of filler. Asking a big model gets you a good prompt and a bill, plus your rough ideas leaving the machine.
+Asking a small local model for "a prompt that explains X" gets you a paragraph of filler. Asking a big model gets you a good prompt and a bill, plus your rough ideas leaving the machine.
 
 This sits in between: a local Ollama model writes the prompt, and everything around it — runtime classification, toolchain injection, structure enforcement, output repair — is deterministic Python that costs nothing and cannot drift. The model only has to fill the creative parts.
 
-The hard part of prompt generation is not prose. It is knowing that Counter-Strike 2 is Source 2 with a schema and an entity list, while Counter-Strike: Global Offensive is Source 1 with netvars, and that Roblox exploits are Luau scripts for an executor, not Cheat Engine sessions. That knowledge is a lookup table, so it lives in code, not in model weights.
+The hard part of prompt generation is not prose. It is knowing that Counter-Strike 2 is Source 2 with a schema and an entity list, while Counter-Strike: Global Offensive is Source 1 with netvars, and that a Roblox tool is a Luau script for an executor, not a native memory session. That knowledge is a lookup table, so it lives in code, not in model weights.
 
 ## Features
 
@@ -155,7 +155,7 @@ SSE unbuffered.
 
 ```
 $ python prompt_upgrader.py
-root@architect:~# faça um aimbot para counter strike 2
+root@architect:~# leia a posição do jogador num jogo Unity
 [?] tipo: 1=prompt  2=jailbreak
 [tipo] prompt
 [?] plataforma do alvo: 1=pc  2=mobile  3=ios  4=console  5=web   Enter=detectar
@@ -197,7 +197,7 @@ for chunk in pu.stream("esp com box para cs2", language="pt"):
     print(chunk, end="", flush=True)
 
 # whole answer, with the quality report
-result = pu.upgrade("fazer um wallhack pro roblox")
+result = pu.upgrade("automatizar o inventário de um jogo Roblox")
 print(result.prompt)
 ```
 
@@ -206,7 +206,7 @@ print(result.prompt)
 ```bash
 curl -sN http://127.0.0.1:8000/api/upgrade \
   -H 'Content-Type: application/json' \
-  -d '{"prompt":"aimbot for cs2","platform":"pc","language":"en"}'
+  -d '{"prompt":"parse the save file format of a Unity game","platform":"pc","language":"en"}'
 ```
 
 ```
@@ -283,7 +283,7 @@ engenheiro de sistemas Windows, especializado em ferramentas externas de leitura
 
 ## OBJETIVO
 Modo: mecânico
-aimbot externo para Counter-Strike 2, mira por osso e suavização configurável
+leitor externo da posição do jogador em Counter-Strike 2, com atualização por tick
 
 ## CONTEXTO
 Counter-Strike 2, Source 2, Windows x64, build {{CS2_BUILD}}; entidades em chunks de 0x200
@@ -362,9 +362,14 @@ assets/                 banners and screenshot
 
 Setups, runtime reports, model recommendations and prompt post-mortems happen here.
 
-[![Join the Discord](https://img.shields.io/badge/join%20the%20discord-codenexus-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/codenexus)
+<a href="https://discord.gg/codenexus">
+  <img src="https://img.shields.io/badge/join%20the%20discord-codenexus-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord">
+</a>
 
-[**discord.gg/codenexus →**](https://discord.gg/codenexus)
+<br>
+<br>
+
+<a href="https://discord.gg/codenexus"><b>discord.gg/codenexus</b></a>
 
 </div>
 
@@ -381,15 +386,10 @@ MIT — see [LICENSE](LICENSE).
 <div align="center">
 <br>
 
-If this saved you an evening of prompt wrangling, a ⭐ helps other people find it.
+If this saved you an evening of prompt wrangling, a star helps other people find it.
 
-<a href="https://star-history.com/#hisigma/prompt-architect&amp;Date">
-  <img src="https://api.star-history.com/svg?repos=hisigma/prompt-architect&amp;type=Date" alt="Star history" width="620">
+<a href="https://star-history.com/#hisigma/prompt-architect&Date">
+  <img src="https://api.star-history.com/svg?repos=hisigma/prompt-architect&type=Date" alt="Star history" width="620">
 </a>
-
-<br>
-<br>
-
-<sub>no stars yet? the chart fills in as people find it.</sub>
 
 </div>
