@@ -1290,7 +1290,7 @@ async def queue_status():
 
 @app.get("/api/health")
 async def health():
-    out = {"status": "ok", "model": MODEL, "ollama": False, "model_ready": False, "sections": len(SECTIONS), "v": 4}
+    out = {"status": "ok", "model": MODEL, "ollama": False, "model_ready": False, "sections": len(SECTIONS), "v": 7}
     try:
         async with httpx.AsyncClient(timeout=5) as c:
             tags = await c.get(f"{OLLAMA_URL}/api/tags")
@@ -1391,9 +1391,6 @@ async def upgrade(body: UpgradeIn, request: Request):
                         pedaco = doc_full[i:i + 400]
                         size += len(pedaco)
                         acc.append(pedaco)
-                        pct = min(99, int(size * 100 / total_jb))
-                        yield (f"event: progress\ndata: "
-                               f"{json.dumps({'pct': pct, 'chars': size})}\n\n")
                         yield f"event: token\ndata: {json.dumps({'type': 'token', 't': pedaco, 'id': rid, 'model': used}, ensure_ascii=False)}\n\n"
                         await asyncio.sleep(0.01)
                     doc = ""
@@ -1417,10 +1414,6 @@ async def upgrade(body: UpgradeIn, request: Request):
                         break
                     size += len(ev["t"])
                     acc.append(ev["t"])
-                    if len(acc) % 12 == 0:
-                        pct = min(95, int(size * 100 / PROGRESS_TARGET))
-                        yield (f"event: progress\ndata: "
-                               f"{json.dumps({'pct': pct, 'chars': size})}\n\n")
                     used = ev.get("model") or used
                     yield f"event: token\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
             finally:
