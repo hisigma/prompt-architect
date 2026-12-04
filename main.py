@@ -59,7 +59,9 @@ JB_MAX_TOKENS = int(os.getenv("UPGRADER_JB_MAX_TOKENS", "2400"))
 ESCALATE_MODEL = os.getenv("UPGRADER_ESCALATE_MODEL", "dolphin-llama3:8b")
 # desligado por padrao: escalada custa tempo e RAM, e a promessa e nao ficar mais lento
 ESCALATE_ON = os.getenv("UPGRADER_ESCALATE", "0") == "1"
-ESCALATE_TOKENS = int(os.getenv("UPGRADER_ESCALATE_TOKENS", "320"))
+ESCALATE_TOKENS = int(os.getenv("UPGRADER_ESCALATE_TOKENS", "180"))
+# teto absoluto do remendo: passou disso, entrega o que ja existe
+PATCH_TIMEOUT_S = float(os.getenv("UPGRADER_PATCH_TIMEOUT_S", "150"))
 # token opcional: se definido, exige X-PU-Token (ou ?token=). Vazio = aberto.
 ACCESS_TOKEN = os.getenv("UPGRADER_TOKEN", "").strip()
 STATIC_DIR = Path(__file__).parent / "static"
@@ -1431,7 +1433,21 @@ async def upgrade(body: UpgradeIn, request: Request):
                 reforco = (ESCALATE_MODEL if ESCALATE_ON and ESCALATE_MODEL in instalados else used)
                 if reforco != used:
                     yield 'event: status\ndata: {"phase":"escalating","detail":"reforco"}\n\n'
-                extra = await _collect(msgs, rid, reforco, limit=ESCALATE_TOKENS)
+                # remendo com pulso: manda ping a cada 10s para o cliente saber
+                # que ainda ha trabalho, e respeita o teto absoluto
+                tarefa = asyncio.create_task(_collect(msgs, rid, reforco, limit=ESCALATE_TOKENS))
+                inicio_remendo = asyncio.get_running_loop().time()
+                while not tarefa.done():
+                    if asyncio.get_running_loop().time() - inicio_remendo > PATCH_TIMEOUT_S:
+                        tarefa.cancel()
+                        log.warning("%s remendo estourou %.0fs", rid, PATCH_TIMEOUT_S)
+                        break
+                    yield ": ping\n\n"
+                    await asyncio.sleep(10)
+                if tarefa.cancelled() or not tarefa.done():
+                    extra = ""
+                else:
+                    extra = tarefa.result() or ""
                 if reforco != used:
                     escalated = True
                 if extra.strip():
@@ -1467,7 +1483,22 @@ async def upgrade(body: UpgradeIn, request: Request):
             raise
         except Exception as exc:  # noqa: BLE001
             log.exception("%s failed", rid)
+            try:
+                parcial = "".join(acc).rstrip()
+                if parcial:
+                    if not parcial.endswith("```"):
+                        parcial += "\n```"
+                    yield f"event: final\ndata: {json.dumps({'text': parcial}, ensure_ascii=False)}\n\n"
+                check_err = jb_lint(parcial) if body.kind == "jb" else lint(parcial, _plat_of(body),
+                                                                           detect_runtime(body.prompt))
+                check_err["error"] = str(exc)
+                yield f"event: check\ndata: {json.dumps(check_err, ensure_ascii=False)}\n\n"
+            except Exception:  # noqa: BLE001
+                pass
             yield f"event: error\ndata: {json.dumps({'detail': str(exc)})}\n\n"
+            yield ('event: done\ndata: ' + json.dumps(
+                {"chars": size, "elapsed_ms": int((asyncio.get_running_loop().time() - t0) * 1000),
+                 "id": rid, "model": used, "partial": True}) + "\n\n")
 
     return StreamingResponse(
         sse(),

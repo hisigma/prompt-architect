@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0b">
-<title>root@architect:~#</title>
+<title>root@arescentral:~#</title>
 <style>
   :root {
     color-scheme: dark;
@@ -221,7 +221,7 @@
 <div id="screen"></div>
 
 <div id="line">
-  <span id="ps">root@architect:~#</span>
+  <span id="ps">root@arescentral:~#</span>
   <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="digite o prompt bruto e Enter · :help para comandos" aria-label="prompt">
   <span class="cursor" aria-hidden="true"></span>
 </div>
@@ -383,7 +383,7 @@
 
   // ---------- transporte ----------
   async function runStream(opts) {
-    const { prompt, model: mdl, mode, missing, platform, kind, target, onToken, onStatus, onCheck, onDone, onModel, onFinal, onDetect, signal } = opts;
+    const { prompt, model: mdl, mode, missing, platform, kind, target, onToken, onStatus, onCheck, onDone, onModel, onFinal, onDetect, onPing, signal } = opts;
     const body = { prompt, language: lang || null, model: mdl || null };
     if (opts.forceModel) body.force_model = true;
     if (platform) body.platform = platform;
@@ -415,7 +415,10 @@
         buf = buf.slice(i + 2);
         const ev = /^event:\s*(\S+)/m.exec(block);
         const data = /^data:\s*(.+)$/m.exec(block);
-        if (!ev) continue;
+        if (!ev) {
+          if (block.startsWith(':')) onPing();   // ': ping' do servidor
+          continue;
+        }
         if (ev[1] === 'queued') {
           let q = {}; try { q = JSON.parse(data[1]); } catch { /* noop */ }
           const eta = q.eta_s ? ' · ~' + Math.ceil(q.eta_s / 60) + ' min' : '';
@@ -601,7 +604,7 @@
   // ---------- echo ----------
   function echo(cmd) {
     const d = line();
-    const p = document.createElement('span'); p.className = 'ps'; p.textContent = 'root@architect:~# ';
+    const p = document.createElement('span'); p.className = 'ps'; p.textContent = 'root@arescentral:~# ';
     const c = document.createElement('span'); c.className = 'cmd'; c.textContent = cmd;
     d.append(p, c);
     scroll(true);
@@ -710,6 +713,12 @@
     let got = 0;
     let finalText = null;
     let lastPlat = null;
+    let vigia = null;
+    const rearmar = () => {
+      clearTimeout(vigia);
+      vigia = setTimeout(() => { if (abort) abort.abort(); }, 50000);
+    };
+    rearmar();
 
     const upLn = text(`[up] canal aberto · lang=${lang || 'auto'}${opt.mode ? ' · modo=repair' : ''} · ${stamp()}`, 'meta');
     upLn.innerHTML = upLn.textContent;
@@ -736,9 +745,14 @@
         onModel: (m) => {
           if (m === model) return;
         },
-          onStatus: (fase) => setLive('[status] ' +
-            (fase === 'repairing' ? 'completando secoes que faltaram' : fase), 'live dots'),
+          onPing: () => { rearmar(); },
+        onStatus: (fase) => {
+            rearmar();
+            const texto2 = fase === 'repairing' ? 'completando secoes que faltaram' : fase;
+            setLive('[status] ' + texto2, 'live dots');
+          },
         onToken: (t) => {
+          rearmar();
           got += t.length;
           outLn.textContent += t;
           live.className = 'ln live';
@@ -787,6 +801,7 @@
       else { setLive('[erro] ' + e.message, 'err'); tecla(); setTimeout(somErro, 90); }
       paint(outLn);
     } finally {
+      clearTimeout(vigia);
       busy = false;
       abort = null;
       text('');
@@ -858,7 +873,7 @@
     if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); screen.textContent = ''; return; }
     if (e.ctrlKey && e.key.toLowerCase() === 'c' && !input.selectionStart && !input.value) {
       if (abort) abort.abort();
-      else text('root@architect:~# ^C', 'sys');
+      else text('root@arescentral:~# ^C', 'sys');
     }
   });
 
