@@ -373,10 +373,18 @@ Full copy-paste block, firewall rules and fail2ban jail: **[docs/HARDENING.md](d
 
 <div align="center">
 
-Setups, runtime reports, model recommendations and prompt post-mortems happen here.
+**Code Nexus** — server for setups, runtime reports, model recommendations and prompt
+post-mortems.
 
 <a href="https://discord.gg/codenexus">
-  <img src="https://img.shields.io/badge/join%20the%20discord-codenexus-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord">
+  <img src="https://img.shields.io/discord/1549812486180438108?label=discord&logo=discord&logoColor=white&color=5865F2&style=for-the-badge" alt="Code Nexus on Discord">
+</a>
+
+<br>
+<br>
+
+<a href="https://discord.gg/codenexus">
+  <img src="https://img.shields.io/badge/entrar%20no%20servidor-codenexus-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join codenexus">
 </a>
 
 <br>
