@@ -31,7 +31,7 @@
 ---
 
 > **In one line**
-> `POST /api/upgrade` with `{"prompt": "read the player position out of a Unity game", "platform": "pc"}`
+> `POST /api/upgrade` with `{"prompt": "read entity positions out of a Unity title", "platform": "pc"}`
 > → a ten-block prompt naming Source 2, `dwViewMatrix`, `a2x` and the entity list — plus a check that says whether it actually came out complete.
 
 <img src="https://raw.githubusercontent.com/hisigma/prompt-architect/main/assets/screenshot.png" alt="Prompt Architect terminal interface" width="100%">
@@ -62,7 +62,7 @@ Asking a small local model for "a prompt that explains X" gets you a paragraph o
 
 This sits in between: a local Ollama model writes the prompt, and everything around it — runtime classification, toolchain injection, structure enforcement, output repair — is deterministic Python that costs nothing and cannot drift. The model only has to fill the creative parts.
 
-The hard part of prompt generation is not prose. It is knowing that Counter-Strike 2 is Source 2 with a schema and an entity list, while Counter-Strike: Global Offensive is Source 1 with netvars, and that a Roblox tool is a Luau script for an executor, not a native memory session. That knowledge is a lookup table, so it lives in code, not in model weights.
+The hard part of prompt generation is not prose. It is knowing that a Source 2 title exposes a schema and an entity list while a Source 1 title uses netvar tables, and that a Roblox tool is a Luau script for an executor, not a native memory session. That knowledge is a lookup table, so it lives in code, not in model weights.
 
 ## Features
 
@@ -72,30 +72,33 @@ The hard part of prompt generation is not prose. It is knowing that Counter-Stri
 | **Runtime-aware tooling** | 11 runtimes, each with its own tool set, PoC language, and a block-list of every other runtime's tools |
 | **Deterministic quality gate** | checks sections, fence closure, proof-of-concept presence, instruction echo, stub bodies, empty sections — zero tokens spent |
 | **Automatic repair** | when sections are missing, one short second pass fills only the gap |
-| **Version disambiguation** | Source 2 answers may not mention CS:GO; Source 1 answers may not mention CS2 |
+| **Version disambiguation** | a Source 2 answer may not cite Source 1 tools; a Source 1 answer may not cite Source 2 ones |
 | **Streaming terminal UI** | SSE, live status, queue position, `:fix`, `:arena`, `:export`, presets |
 | **CLI + HTTP** | one Python client for desktop, the same API for scripts and the web UI |
 | **Local only** | model stays on your box, no API keys, no telemetry, no per-user storage |
 
 ## Runtime detection
 
-The classifier reads the request and picks a bucket. Engine hints beat titles, mobile beats engine, and Roblox is always Luau regardless of device.
+The classifier reads the request and picks a bucket. Engine hints beat titles, mobile beats
+engine, and the Luau runtime always wins for Roblox regardless of device.
 
-| Runtime | Example targets | Tooling injected | PoC |
+| Runtime | Typical target | Analysis tooling | PoC |
 |---|---|---|---|
-| `luau` | Roblox | executor, Dex Explorer, RemoteSpy, Roblox Studio | `lua` |
-| `source2` | CS2, Deadlock | a2x / cs2-dumper schema, `dwViewMatrix`, entity chunks | `cpp` |
-| `source1` | CS:GO, TF2, GMod, L4D2 | RecvTable netvars, engine.dll view matrix | `cpp` |
-| `unreal` | Valorant, Fortnite, Palworld | Dumper-7, UE4SS, GNames/GObjects | `cpp` |
-| `unity-il2cpp` | Unturned, Tarkov, Genshin | Il2CppDumper, GameAssembly, Frida | `cpp` |
-| `unity-mono` | generic Unity titles | dnSpy, `mono_*` exports, BepInEx | `csharp` |
-| `java` | Minecraft Java | jdeps, JD-GUI, Fabric Mixin | `java` |
-| `mobile-native` | Free Fire, PUBG Mobile, CODM | GameGuardian, jadx, apktool, Frida | `smali` |
-| `custom-native` | GTA V, Battlefield, Bedrock | Cheat Engine, x64dbg, IDA, ReClass | `cpp` |
-| `web` | browser games | DevTools, mitmproxy, Tampermonkey | `javascript` |
-| `retro` | emulated consoles | BizHawk memory watch, emulator cheats | `lua` |
+| `luau` | Roblox experiences | script executor, runtime inspector, remote-event tracer, Studio | `lua` |
+| `source2` | Source 2 titles | schema dumper (a2x), view matrix, entity chunks | `cpp` |
+| `source1` | Source 1 titles | netvar tables (`RecvTable`), engine view matrix | `cpp` |
+| `unreal` | Unreal Engine titles | SDK dumper (Dumper-7), UE4SS, GNames/GObjects | `cpp` |
+| `unity-il2cpp` | Unity IL2CPP titles | Il2CppDumper, `GameAssembly` metadata, Frida | `cpp` |
+| `unity-mono` | Unity Mono titles | dnSpy, `mono_*` exports, BepInEx | `csharp` |
+| `java` | JVM titles | jdeps, JD-GUI, Fabric Mixin | `java` |
+| `mobile-native` | Android packages | Frida, jadx, apktool, package inspector | `smali` |
+| `custom-native` | proprietary engines | memory scanner, x64dbg, IDA, ReClass | `cpp` |
+| `web` | browser titles | DevTools, mitmproxy, Tampermonkey | `javascript` |
+| `retro` | emulated systems | emulator memory watch, Lua scripting | `lua` |
 
-Contamination is enforced after generation: a bullet listing another runtime's signature tool is removed, and the answer is flagged. IDA, Ghidra, ReClass and Wireshark are neutral and always allowed.
+Contamination is enforced after generation: a bullet listing another runtime's signature
+tool is removed, and the answer is flagged. IDA, Ghidra, ReClass and Wireshark are neutral
+and always allowed.
 
 ## Install
 
@@ -194,11 +197,11 @@ from pu_client import PromptUpgrader
 pu = PromptUpgrader("https://arescentral.duckdns.org/upgrader/")
 
 # streaming
-for chunk in pu.stream("esp com box para cs2", language="pt"):
+for chunk in pu.stream("list the remote events of a Roblox experience", language="en"):
     print(chunk, end="", flush=True)
 
 # whole answer, with the quality report
-result = pu.upgrade("automatizar o inventário de um jogo Roblox")
+result = pu.upgrade("inspect the remote events of a Roblox experience")
 print(result.prompt)
 ```
 
@@ -207,13 +210,13 @@ print(result.prompt)
 ```bash
 curl -sN http://127.0.0.1:8000/api/upgrade \
   -H 'Content-Type: application/json' \
-  -d '{"prompt":"parse the save file format of a Unity game","platform":"pc","language":"en"}'
+  -d '{"prompt":"parse the save format of a Unity title","platform":"pc","language":"en"}'
 ```
 
 ```
 event: status   data: {"phase":"thinking"}
 event: token    data: {"t":"```text\n## PERSONA..."}
-event: detect   data: {"platform":"pc","hits":["cs2"]}
+event: detect   data: {"platform":"pc","hits":["unity"]}
 event: final    data: {"text":"<cleaned document>"}
 event: check    data: {"score":8,"total":8,"closed":true,"poc":true,"ok":true}
 event: done     data: {"chars":1531,"elapsed_ms":214700}
@@ -283,10 +286,10 @@ engenheiro de sistemas Windows, especializado em ferramentas externas de leitura
 
 ## OBJETIVO
 Modo: mecânico
-leitor externo da posição do jogador em Counter-Strike 2, com atualização por tick
+leitor externo de posição de entidades, com atualização por tick
 
 ## CONTEXTO
-Counter-Strike 2, Source 2, Windows x64, build {{CS2_BUILD}}; entidades em chunks de 0x200
+proprietary Source 2 title, Windows x64, build {{GAME_BUILD}}; entidades em chunks de 0x200
 ## EXECUÇÃO
 1. a2x para dump de schema e offsets
 2. leitura de dwViewMatrix e dwLocalPlayerPawn
