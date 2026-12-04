@@ -49,6 +49,7 @@
 - [Output](#output)
 - [Failure modes and expectations](#failure-modes-and-expectations)
 - [Project layout](#project-layout)
+- [Hardening](#hardening)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 - [Community](#community)
@@ -324,6 +325,17 @@ run.bat                 Windows launcher
 docs/DEPLOY.md          systemd unit, Apache proxy, rollback
 assets/                 banners and screenshot
 ```
+
+## Hardening
+
+The public instance runs behind a strict Apache config: HSTS, CSP, no directory listing,
+dotfiles and backup files denied, server-status restricted to loopback, ServerSignature
+off. Firewall allows only 22, 80, 443 and the mail ports; everything else — Ollama on 11434,
+the API on 8000 — stays on loopback.
+
+Full copy-paste block, firewall rules and fail2ban jail: **[docs/HARDENING.md](docs/HARDENING.md)**.
+
+/upgrader/ stays public on purpose; UPGRADER_TOKEN closes it when you would rather.
 
 ## Troubleshooting
 
