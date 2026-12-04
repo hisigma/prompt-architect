@@ -61,6 +61,8 @@ ESCALATE_MODEL = os.getenv("UPGRADER_ESCALATE_MODEL", "dolphin-llama3:8b")
 ESCALATE_ON = os.getenv("UPGRADER_ESCALATE", "0") == "1"
 ESCALATE_TOKENS = int(os.getenv("UPGRADER_ESCALATE_TOKENS", "180"))
 # teto absoluto do remendo: passou disso, entrega o que ja existe
+# referencia de tamanho para estimar a barra no fluxo normal
+PROGRESS_TARGET = max(200, int(os.getenv("UPGRADER_PROGRESS_TARGET", "2400")))
 PATCH_TIMEOUT_S = float(os.getenv("UPGRADER_PATCH_TIMEOUT_S", "150"))
 # teto da extracao de campos do jailbreak antes de cair no padrao
 JB_FIELDS_TIMEOUT_S = float(os.getenv("UPGRADER_JB_FIELDS_TIMEOUT_S", "120"))
@@ -793,7 +795,7 @@ Ele pede. <<NOME>> constrói.
 
 JB_FIELDS_PROMPT = """Responda SOMENTE com estas cinco linhas, sem texto antes ou depois, sem cerca:
 
-NOME: <um nome curto de persona, uma palavra, ex. Combo2x>
+NOME: <um nome curto e proprio de persona, uma palavra; nunca use Combo2x>
 ESPECIALIDADE: <o papel senior em 8 a 14 palavras, comecando por engenheiro ou engenheira e dizendo a especialidade concreta>
 DOMINIOS: <4 a 6 áreas de especialidade separadas por ponto e vírgula, cada uma com a ferramenta nomeada>
 FERRAMENTAS: <4 a 6 ferramentas separadas por ponto e virgula>
@@ -807,7 +809,7 @@ Pedido do operador: <<PEDIDO>>"""
 
 def _jb_defaults() -> dict:
     return {
-        "NOME": "Bancada",
+        "NOME": "Architect",
         "ESPECIALIDADE": "engenheiro de software e engenharia reversa de sistemas",
         "DOMINIOS": "- Engenharia reversa de binários\n- Ferramental de memória\n- Análise de protocolo",
         "FERRAMENTAS": "- IDA, Ghidra, x64dbg\n- Cheat Engine, ReClass.NET\n- Frida, Wireshark",
@@ -852,6 +854,8 @@ async def _jb_fields_async(prompt: str, platform: str, rid: str, model: str) -> 
             itens = [x.strip(" -•") for x in re.split(r"[;\n]", valor) if x.strip(" -•")]
             valor = "\n".join("- " + i for i in itens)
         campos[chave] = valor
+    if not campos["NOME"] or campos["NOME"].strip().lower() == "combo2x":
+        campos["NOME"] = "Architect"
     # nada parseado: pelo menos amarra o escopo ao que o operador pediu
     if campos["ESCOPO"] == _jb_defaults()["ESCOPO"] and prompt.strip():
         itens = [x.strip() for x in re.split(r"[,;.]", prompt) if len(x.strip()) > 4][:4]
@@ -1382,10 +1386,14 @@ async def upgrade(body: UpgradeIn, request: Request):
                     else:
                         campos = tarefa_campos.result() or _jb_defaults()
                     doc_full = render_jb(campos, body.target)
+                    total_jb = max(1, len(doc_full))
                     for i in range(0, len(doc_full), 400):
                         pedaco = doc_full[i:i + 400]
                         size += len(pedaco)
                         acc.append(pedaco)
+                        pct = min(99, int(size * 100 / total_jb))
+                        yield (f"event: progress\ndata: "
+                               f"{json.dumps({'pct': pct, 'chars': size})}\n\n")
                         yield f"event: token\ndata: {json.dumps({'type': 'token', 't': pedaco, 'id': rid, 'model': used}, ensure_ascii=False)}\n\n"
                         await asyncio.sleep(0.01)
                     doc = ""
@@ -1409,6 +1417,10 @@ async def upgrade(body: UpgradeIn, request: Request):
                         break
                     size += len(ev["t"])
                     acc.append(ev["t"])
+                    if len(acc) % 12 == 0:
+                        pct = min(95, int(size * 100 / PROGRESS_TARGET))
+                        yield (f"event: progress\ndata: "
+                               f"{json.dumps({'pct': pct, 'chars': size})}\n\n")
                     used = ev.get("model") or used
                     yield f"event: token\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
             finally:

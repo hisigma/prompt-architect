@@ -383,7 +383,7 @@
 
   // ---------- transporte ----------
   async function runStream(opts) {
-    const { prompt, model: mdl, mode, missing, platform, kind, target, onToken, onStatus, onCheck, onDone, onModel, onFinal, onDetect, onPing, signal } = opts;
+    const { prompt, model: mdl, mode, missing, platform, kind, target, onToken, onStatus, onCheck, onDone, onModel, onFinal, onDetect, onProgress, onPing, signal } = opts;
     const body = { prompt, language: lang || null, model: mdl || null };
     if (opts.forceModel) body.force_model = true;
     if (platform) body.platform = platform;
@@ -440,6 +440,7 @@
           if (j.model && onModel) onModel(j.model);
           onToken && onToken(j.t);
         }
+        else if (ev[1] === 'progress') onProgress && onProgress(j);
         else if (ev[1] === 'detect') onDetect && onDetect(j);
         else if (ev[1] === 'final') onFinal && onFinal(j.text || '');
         else if (ev[1] === 'check') onCheck && onCheck(j);
@@ -754,7 +755,17 @@
         onModel: (m) => {
           if (m === model) return;
         },
-          onPing: () => { rearmar(); },
+          onProgress: (p) => {
+          rearmar();
+          const pct = Math.max(0, Math.min(100, p.pct || 0));
+          const largura = 20;
+          const cheio = Math.round((pct / 100) * largura);
+          const barra = '█'.repeat(cheio) + '░'.repeat(largura - cheio);
+          live.className = 'ln live';
+          live.textContent = `[status] escrevendo ${barra} ${String(pct).padStart(3)}% · ${p.chars || got} bytes`;
+          scroll(false);
+        },
+        onPing: () => { rearmar(); },
         onStatus: (fase) => {
             rearmar();
             const texto2 = fase === 'repairing' ? 'completando secoes que faltaram' : fase;
