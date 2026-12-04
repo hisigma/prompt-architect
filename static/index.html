@@ -398,7 +398,11 @@
     const res = await fetch(API('api/upgrade'), { method: 'POST', headers, body: JSON.stringify(body), signal });
     if (!res.ok && (res.headers.get('content-type') || '').includes('json')) {
       const j = await res.json().catch(() => ({}));
-      throw new Error(j.detail || ('HTTP ' + res.status));
+      const d = j.detail;
+      const txt = typeof d === 'string' ? d
+        : Array.isArray(d) ? d.map((x) => (x && (x.msg || x.detail)) || JSON.stringify(x)).join('; ')
+        : d ? JSON.stringify(d) : ('HTTP ' + res.status);
+      throw new Error(txt);
     }
     if (!res.body) throw new Error('stream indisponivel');
 
@@ -440,7 +444,12 @@
         else if (ev[1] === 'final') onFinal && onFinal(j.text || '');
         else if (ev[1] === 'check') onCheck && onCheck(j);
         else if (ev[1] === 'done') onDone && onDone(j);
-        else if (ev[1] === 'error') throw new Error(j.detail);
+        else if (ev[1] === 'error') {
+          const d = j.detail;
+          throw new Error(typeof d === 'string' ? d
+            : Array.isArray(d) ? d.map((x) => x.msg || JSON.stringify(x)).join('; ')
+            : JSON.stringify(d));
+        }
       }
     }
   }
@@ -881,6 +890,13 @@
   document.getElementById('btnClear').addEventListener('click', () => { screen.textContent = ''; input.focus(); });
   document.body.addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON' && window.getSelection().toString() === '') input.focus();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      health(false);
+      scroll(true);
+    }
   });
 
   health(false);

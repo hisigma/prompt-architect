@@ -209,12 +209,12 @@ class UpgradeIn(BaseModel):
     prompt: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
     language: str | None = Field(default=None, pattern="^(pt|en)$")
     model: str | None = Field(default=None, max_length=96)
-    mode: str | None = Field(default=None, pattern="^(full|repair)$")
+    # full = geração normal, repair = refazer só o que faltou (usado pelo :fix)
+    mode: str | None = Field(default=None, pattern="^(full|repair|quality)$")
     missing: list[str] | None = Field(default=None, max_length=12)
     force_model: bool = False
     platform: str | None = Field(default=None, pattern="^(auto|pc|android|ios|console|web)$")
     kind: str | None = Field(default=None, pattern="^(prompt|jb)$")
-    mode: str | None = Field(default=None, pattern="^(fast|quality)$")
     target: str | None = Field(default=None, pattern="^(chatgpt|claude|codex|gemini|generic)$")
 
 
@@ -1191,6 +1191,17 @@ def _clean_extra(extra: str) -> str:
     return "\n".join(linhas).strip()
 
 
+def _only_missing(extra: str, faltando: list[str]) -> str:
+    """O modelo as vezes reescreve tudo. Mantem apenas as secoes pedidas."""
+    if not faltando:
+        return extra
+    if extra.count("## ") < 3:
+        return extra
+    blocos = re.split(r"(?m)^(?=## )", extra.strip())
+    alvo = [b for b in blocos if any(b[3:].strip().upper().startswith(f[:6].upper()) for f in faltando)]
+    return "\n".join(alvo) if alvo else extra
+
+
 def _splice(doc: str, extra: str) -> str:
     """Insere o remendo antes da cerca final, sem quebrar o embrulho."""
     extra = _clean_extra(extra)
@@ -1404,7 +1415,8 @@ async def upgrade(body: UpgradeIn, request: Request):
             # remendo automatico: uma passada curta so para as secoes que faltaram
             precisa_poc = not check["poc"] and body.kind != "jb"
             faltando_jb = False  # jb ja vem completo do template
-            if (check["missing"] or precisa_poc or not check["plat_ok"] or faltando_jb) and AUTO_PATCH and not truncated:
+            if (check["missing"] or precisa_poc or not check["plat_ok"] or faltando_jb) and AUTO_PATCH and not truncated \
+                    and body.mode != "repair":
                 yield 'event: status\ndata: {"phase":"repairing","detail":"completando"}\n\n'
                 lang_hint = f"PLATAFORMA: {plat}\n" + _lang_hint(body.language, body.prompt)
                 if not check["plat_ok"]:
@@ -1451,6 +1463,8 @@ async def upgrade(body: UpgradeIn, request: Request):
                 if reforco != used:
                     escalated = True
                 if extra.strip():
+                    if body.mode != "repair":
+                        extra = _only_missing(extra, check["missing"])
                     doc = _splice(doc, extra)
                     size += len(extra)
                     yield f"event: token\ndata: {json.dumps({'type': 'token', 't': '\n' + extra.strip()}, ensure_ascii=False)}\n\n"
