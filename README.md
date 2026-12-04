@@ -276,7 +276,6 @@ four vCPUs, two parallel generations would make both slower, not faster.
 
 A complete answer looks like this, and pastes straight into a target model:
 
-```
 ```text
 ## PERSONA
 engenheiro de sistemas Windows, especializado em ferramentas externas de leitura de memória
@@ -292,7 +291,6 @@ Counter-Strike 2, Source 2, Windows x64, build {{CS2_BUILD}}; entidades em chunk
 2. leitura de dwViewMatrix e dwLocalPlayerPawn
 3. walk de CGameSceneNode até o array de ossos
 ...
-``` 
 ```
 
 At the end of every run the gate prints one line:
