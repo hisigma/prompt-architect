@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="prompt-architect — turn vague requests into engineered prompts">
+  <defs>
+    <pattern id="gridl" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#177a45" stroke-opacity=".14" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" fill="#f5f8f6"/>
+  <rect width="1200" height="300" fill="url(#gridl)"/>
+  <rect x="0" y="278" width="1200" height="1" fill="#dfe8e3"/>
+
+  <text x="64" y="70" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#5c7d6c">root@prompt-architect:~#</text>
+  <text x="64" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="54" font-weight="700" fill="#0d1b14">prompt<tspan fill="#177a45">_</tspan>architect</text>
+  <text x="64" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="19" fill="#3d5c4c">vague request in —&gt; engineered prompt out</text>
+  <text x="64" y="216" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#5c7d6c">runtime detection · deterministic quality gate · local inference · zero cloud</text>
+
+  <rect x="64" y="240" width="180" height="26" rx="3" fill="none" stroke="#177a45"/>
+  <text x="78" y="258" font-family="ui-monospace, monospace" font-size="12" fill="#177a45">self-hosted</text>
+  <rect x="256" y="240" width="150" height="26" rx="3" fill="none" stroke="#177a45"/>
+  <text x="270" y="258" font-family="ui-monospace, monospace" font-size="12" fill="#177a45">MIT licensed</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#3f8f61" opacity=".9">
+    <text x="940" y="96">   \  /   \  /</text>
+    <text x="940" y="110">    \/     \/</text>
+    <text x="940" y="124">  .-\\  __  //-.</text>
+    <text x="940" y="138"> /   \\/  \/   \</text>
+    <text x="940" y="152">/ /\  |    |  /\ \</text>
+    <text x="940" y="166">\|  \ | )( | /  |/</text>
+    <text x="940" y="180"> |\  \|____|/  /|</text>
+    <text x="940" y="194"> | \  /    \  / |</text>
+    <text x="940" y="208"> \  \/      \/  /</text>
+    <text x="940" y="222">  \_/        \_/</text>
+  </g>
+</svg>

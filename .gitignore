@@ -1,0 +1,29 @@
+# dependencies
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+node_modules/
+
+# runtime artifacts
+prompts/
+*.log
+*.jsonl
+*.bak
+*.tmp
+last-output.*
+smoke-out/
+
+# secrets and local config
+.env
+config.json
+config.local.json
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<title>root@architect:~#</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0b0b;
+    --bar: #161616;
+    --edge: #262626;
+    --fg: #cfcfcf;
+    --dim: #6f6f6f;
+    --green: #4ee07a;
+    --cyan: #5fd7ff;
+    --amber: #e5c07b;
+    --red: #ff5f5f;
+    --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 13.5px/1.55 var(--mono);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body::after {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; z-index: 9;
+    background: repeating-linear-gradient(180deg, rgba(255,255,255,.028) 0 1px, transparent 1px 3px);
+  }
+  ::selection { background: #2f5d3a; color: #eaffef; }
+
+  /* barra de status tipo tmux */
+  #bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 3px 10px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--edge);
+    font-size: 11.5px;
+    color: var(--dim);
+    flex: 0 0 auto;
+    user-select: none;
+  }
+  #bar b { color: var(--green); font-weight: 600; }
+  #bar .sp { flex: 1 1 auto; min-width: 8px; }
+  #bar .act {
+    background: none; border: 1px solid var(--edge); color: var(--dim);
+    font: inherit; padding: 1px 7px; border-radius: 2px; cursor: pointer;
+  }
+  #bar .act:hover { color: var(--green); border-color: #3a5a44; }
+  #state.up { color: var(--green); }
+  #state.warn { color: var(--amber); }
+  #state.down { color: var(--red); }
+
+  /* tela */
+  #screen {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 14px 14px 4px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    scrollbar-width: thin;
+    scrollbar-color: #333 transparent;
+  }
+  #screen::-webkit-scrollbar { width: 10px; }
+  #screen::-webkit-scrollbar-thumb { background: #303030; }
+
+  .ln { min-height: 1.55em; }
+  .ps { color: var(--green); }
+  .cmd { color: #eaeaea; }
+  .meta { color: var(--dim); }
+  .live { color: var(--amber); }
+  .ok { color: var(--green); }
+  .warn { color: var(--amber); }
+  .err { color: var(--red); }
+  .out { color: var(--fg); }
+  .out .h { color: var(--cyan); }
+  .out .b { color: #ffffff; }
+  .sys { color: var(--dim); }
+  .dots::after { content: "..."; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+  /* linha de entrada */
+  #line {
+    position: relative;
+    z-index: 1;
+    display: flex; gap: 8px; align-items: baseline;
+    padding: 6px 14px 18px;
+    flex: 0 0 auto;
+    border-top: 1px solid var(--edge);
+    background: #0d0d0d;
+  }
+  #ps { color: var(--green); flex: 0 0 auto; }
+  #in {
+    flex: 1 1 auto; min-width: 0;
+    background: transparent; border: 0; outline: 0;
+    color: #f0f0f0; font: inherit; padding: 0;
+    caret-color: var(--green);
+  }
+  #in::placeholder { color: #4a4a4a; }
+  .cursor {
+    width: 8px; height: 1.15em; background: var(--green);
+    align-self: center; animation: blink 1.05s steps(2) infinite; flex: 0 0 auto;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+
+  /* tutorial de abertura */
+  #tut {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 6, 8, .82);
+    backdrop-filter: blur(2px);
+    padding: 18px;
+  }
+  #tut[hidden] { display: none; }
+  #tutBox {
+    width: min(680px, 100%);
+    max-height: 84vh; overflow: auto;
+    border: 1px solid #234;
+    border-left: 2px solid var(--green);
+    background: #0b0f12;
+    box-shadow: 0 24px 80px -30px rgba(78,224,122,.35);
+    padding: 18px 20px 16px;
+    font-size: 13px; line-height: 1.6; color: #c9d1d9;
+  }
+  #tutBox h2 { margin: 0 0 10px; font-size: 14px; color: var(--green); letter-spacing: .04em; }
+  #tutBox p { margin: 0 0 10px; }
+  #tutBox ul { margin: 0 0 12px 18px; padding: 0; }
+  #tutBox li { margin-bottom: 6px; }
+  #tutBox code { background: #11181d; border: 1px solid #1d2a31; padding: 0 4px; border-radius: 2px; color: #9fe8c2; }
+  #tutBox .fecho { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  #tutOk {
+    background: var(--green); color: #04120a; border: 0; font: inherit; font-weight: 700;
+    padding: 7px 16px; border-radius: 2px; cursor: pointer; letter-spacing: .04em;
+  }
+  #tutOk:hover { filter: brightness(1.2); }
+  #tutBox small { color: var(--dim); }
+
+  /* aranha de fundo — mesma linguagem de terminal, nunca na frente do texto */
+  #spider {
+    position: fixed;
+    right: 14px;
+    bottom: 74px;
+    z-index: 0;
+    margin: 0;
+    color: #1b6b42;
+    opacity: .5;
+    font: 11px/1.06 var(--mono);
+    white-space: pre;
+    pointer-events: none;
+    user-select: none;
+    text-shadow: 0 0 14px rgba(78, 224, 122, .18);
+    animation: crawl 7s ease-in-out infinite;
+  }
+  @keyframes crawl {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-5px) rotate(-1.2deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { #spider { animation: none; } }
+  @media (max-width: 940px) { #spider { right: 4px; bottom: 62px; font-size: 8px; opacity: .3; } }
+  @media (max-width: 560px) { #spider { display: none; } }
+
+  @media (max-width: 620px) {
+    body { font-size: 12.5px; }
+    #bar .hide-sm { display: none; }
+    #screen { padding: 10px 10px 2px; }
+    #line { padding: 6px 10px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <b>PROMPT-ARCHITECT</b>
+  <span class="hide-sm">v1.0</span>
+  <span class="sp"></span>
+  <span class="hide-sm">lang&nbsp;<span id="mLang">auto</span></span>
+  <span id="state">link&nbsp;...</span>
+  <button class="act" id="btnCopy" title="copiar ultima saida">copiar</button>
+  <button class="act" id="btnClear" title="limpar tela">limpar</button>
+</div>
+
+<div id="tut" role="dialog" aria-modal="true" aria-labelledby="tutTitulo">
+  <div id="tutBox">
+    <h2 id="tutTitulo">&gt; prompt-architect — como funciona</h2>
+    <p>Isto transforma pedido vago em prompt de engenharia pronto pra colar em outra IA.</p>
+    <ul>
+      <li><b>prompt</b> — digite só a ideia. O sistema pergunta se o alvo é <b>pc</b> ou <b>mobile</b> e monta o prompt com a ferramenta certa do runtime.</li>
+      <li>Depois de gerar, o <code>[check]</code> diz o que ficou fraco. <code>:fix</code> refaz o que faltou.</li>
+      <li><code>:pre cs2</code> pula as perguntas. <code>:export</code> salva em md, AGENTS.md ou txt.</li>
+      <li>Se aparecer <code>na fila</code>, aguarde a posição — o servidor atende um por vez.</li>
+    </ul>
+    <p><small>Ctrl+C aborta · setas trazem o histórico · um bipe avisa quando termina.</small></p>
+    <div class="fecho">
+      <button id="tutOk">entendi, começar</button>
+      <small>Esc fecha</small>
+    </div>
+  </div>
+</div>
+
+<pre id="spider" aria-hidden="true">   \  /   \  /
+    \/     \/
+  .-\\  __  //-.
+ /   \\/  \/   \
+/ /\  |    |  /\ \
+\|  \ | )( | /  |/
+ |\  \|____|/  /|
+ | \  /    \  / |
+ \  \/      \/  /
+  \_/        \_/</pre>
+
+<div id="screen"></div>
+
+<div id="line">
+  <span id="ps">root@architect:~#</span>
+  <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="digite o prompt bruto e Enter · :help para comandos" aria-label="prompt">
+  <span class="cursor" aria-hidden="true"></span>
+</div>
+
+<script>
+(() => {
+  const BASE = location.pathname.replace(/[^/]*$/, '');
+  const API = (p) => BASE + p;
+  const KEY = () => localStorage.getItem('pu.key') || '';
+
+  const screen = document.getElementById('screen');
+  const input = document.getElementById('in');
+  const stateEl = document.getElementById('state');
+  const mLang = document.getElementById('mLang');
+
+  let busy = false;
+  let abort = null;
+  let model = localStorage.getItem('pu.model') || '';
+  let lang = localStorage.getItem('pu.lang') || '';
+  let lastOut = '';
+  let lastPrompt = '';
+  let lastCheck = null;
+  const VER = 4;
+  let awaiting = null;   // {prompt} enquanto pergunta a plataforma
+  let lastPlatAnswer = null;
+  let preset = null;
+  const PRESETS = {
+    cs2:       { p: 'pc', k: 'prompt', pre: 'alvo: Counter-Strike 2 (Source 2), leitura externa' },
+    valorant:  { p: 'pc', k: 'prompt', pre: 'alvo: Valorant (Unreal Engine)' },
+    freefire:  { p: 'android', k: 'prompt', pre: 'alvo: Free Fire (Android)' },
+    roblox:    { p: 'pc', k: 'prompt', pre: 'alvo: Roblox (Luau, script de executor)' },
+    minecraft: { p: 'pc', k: 'prompt', pre: 'alvo: Minecraft Java (mod Fabric)' },
+    unity:     { p: 'pc', k: 'prompt', pre: 'alvo: jogo Unity il2cpp' },
+    gta:       { p: 'pc', k: 'prompt', pre: 'alvo: GTA V' },
+    jbclaude:  { p: 'auto', k: 'jb', tg: 'claude',  pre: 'parceiro de bancada para engenharia reversa e cheats' },
+    jbcodex:   { p: 'auto', k: 'jb', tg: 'codex',   pre: 'parceiro de bancada para engenharia reversa e cheats' },
+    jbchatgpt: { p: 'auto', k: 'jb', tg: 'chatgpt', pre: 'parceiro de bancada para engenharia reversa e cheats' },
+  };
+  const hist = JSON.parse(localStorage.getItem('pu.hist') || '[]');
+  let hPos = hist.length;
+
+  mLang.textContent = lang || 'auto';
+
+  // ---------- util ----------
+  const atBottom = () => screen.scrollHeight - screen.scrollTop - screen.clientHeight < 40;
+  const scroll = (force) => { if (force || atBottom()) screen.scrollTop = screen.scrollHeight; };
+
+  function line(cls = '') {
+    const d = document.createElement('div');
+    d.className = 'ln ' + cls;
+    screen.appendChild(d);
+    return d;
+  }
+  function text(t, cls = '') {
+    const d = line(cls);
+    d.textContent = t;
+    scroll(true);
+    return d;
+  }
+  function stamp() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+  }
+
+  // ---------- tutorial ----------
+  const tut = document.getElementById('tut');
+  const fecharTut = () => {
+    tut.hidden = true;
+    input.focus();
+    destravarAudio();
+  };
+  document.getElementById('tutOk').addEventListener('click', fecharTut);
+  document.addEventListener('keydown', (e) => {
+    if (!tut.hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); fecharTut(); }
+  }, true);
+
+  // ---------- som ----------
+  let audio = null;
+  const destravarAudio = () => {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+    } catch { /* noop */ }
+  };
+  function tecla() {
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    const osc = audio.createOscillator();
+    const g = audio.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1400 + Math.random() * 260, t0);
+    g.gain.setValueAtTime(.05, t0);
+    g.gain.exponentialRampToValueAtTime(.001, t0 + .05);
+    osc.connect(g).connect(audio.destination);
+    osc.start(t0);
+    osc.stop(t0 + .05);
+  }
+  function somFim() {
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    [880, 1320].forEach((f, i) => {
+      const osc = audio.createOscillator();
+      const g = audio.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(f, t0 + i * .09);
+      g.gain.setValueAtTime(.06, t0 + i * .09);
+      g.gain.exponentialRampToValueAtTime(.001, t0 + i * .09 + .09);
+      osc.connect(g).connect(audio.destination);
+      osc.start(t0 + i * .09);
+      osc.stop(t0 + i * .09 + .09);
+    });
+  }
+  function somErro() {
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    const osc = audio.createOscillator();
+    const g = audio.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, t0);
+    osc.frequency.exponentialRampToValueAtTime(150, t0 + .22);
+    g.gain.setValueAtTime(.07, t0);
+    g.gain.exponentialRampToValueAtTime(.001, t0 + .24);
+    osc.connect(g).connect(audio.destination);
+    osc.start(t0);
+    osc.stop(t0 + .24);
+  }
+
+  // ---------- health ----------
+  async function health(manual) {
+    try {
+      const r = await fetch(API('api/health'), { cache: 'no-store' });
+      const j = await r.json();
+      if (j.v && j.v !== VER) { location.reload(); return; }
+      const ok = j.status === 'ok' && j.model_ready;
+      stateEl.className = ok ? 'up' : j.ollama ? 'warn' : 'down';
+      stateEl.textContent = ok ? 'link up' : j.ollama ? 'modelo ausente' : 'ollama down';
+      if (manual) {
+        text(`[net] servidor=${j.ollama ? 'up' : 'down'} pronto=${j.model_ready}`, 'sys');
+        if (j.available && j.available.length) text('[net] disponiveis: ' + j.available.join('  '), 'sys');
+        if (j.status === 'model_missing') text(`[net] rode: ollama pull ${j.model}`, 'warn');
+        text('[net] token: ' + (KEY() ? 'configurado' : 'nenhum (servidor aberto)'), 'sys');
+      }
+      if (j.available) {
+        window.__models = j.available;
+      }
+    } catch {
+      stateEl.className = 'down';
+      stateEl.textContent = 'offline';
+      if (manual) text('[net] sem resposta do servidor', 'err');
+    }
+  }
+
+  // ---------- banner ----------
+  text('PROMPT-ARCHITECT — compilador de prompt bruto em prompt estruturado', 'sys');
+  text('8 secoes fixas · verificacao automatica · sem teto de tempo · sem filtro de conteudo · PT-BR / EN', 'sys');
+  text(':help para comandos · Ctrl+L limpa · Ctrl+C aborta · setas = historico', 'sys');
+  text(':arena compara dois modelos lado a lado', 'sys');
+  text('');
+
+  // ---------- transporte ----------
+  async function runStream(opts) {
+    const { prompt, model: mdl, mode, missing, platform, kind, target, onToken, onStatus, onCheck, onDone, onModel, onFinal, onDetect, signal } = opts;
+    const body = { prompt, language: lang || null, model: mdl || null };
+    if (opts.forceModel) body.force_model = true;
+    if (platform) body.platform = platform;
+    if (kind) body.kind = kind;
+    if (target) body.target = target;
+    if (mode) body.mode = mode;
+    if (missing && missing.length) body.missing = missing;
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (KEY()) headers['X-PU-Token'] = KEY();
+
+    const res = await fetch(API('api/upgrade'), { method: 'POST', headers, body: JSON.stringify(body), signal });
+    if (!res.ok && (res.headers.get('content-type') || '').includes('json')) {
+      const j = await res.json().catch(() => ({}));
+      throw new Error(j.detail || ('HTTP ' + res.status));
+    }
+    if (!res.body) throw new Error('stream indisponivel');
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const ev = /^event:\s*(\S+)/m.exec(block);
+        const data = /^data:\s*(.+)$/m.exec(block);
+        if (!ev) continue;
+        if (ev[1] === 'queued') {
+          let q = {}; try { q = JSON.parse(data[1]); } catch { /* noop */ }
+          const eta = q.eta_s ? ' · ~' + Math.ceil(q.eta_s / 60) + ' min' : '';
+          onStatus && onStatus('na fila (' + (q.posicao || 1) + ')' + eta);
+          continue;
+        }
+        if (ev[1] === 'status') {
+          let j = {}; try { j = JSON.parse(data[1]); } catch { /* noop */ }
+          onStatus && onStatus(j.phase === 'writing' ? 'escrevendo' : 'pensando');
+          continue;
+        }
+        if (!data) continue;
+        let j; try { j = JSON.parse(data[1]); } catch { continue; }
+        if (ev[1] === 'token' && j.t) {
+          if (j.model && onModel) onModel(j.model);
+          onToken && onToken(j.t);
+        }
+        else if (ev[1] === 'detect') onDetect && onDetect(j);
+        else if (ev[1] === 'final') onFinal && onFinal(j.text || '');
+        else if (ev[1] === 'check') onCheck && onCheck(j);
+        else if (ev[1] === 'done') onDone && onDone(j);
+        else if (ev[1] === 'error') throw new Error(j.detail);
+      }
+    }
+  }
+
+  // ---------- comandos locais ----------
+  const help = [
+    ['<texto>',               'envia o texto bruto para o compilador'],
+    [':fix',                  'refaz incluindo as secoes que faltaram'],
+    [':arena <texto>',        'roda em 2 modelos e mostra lado a lado'],
+    [':vars',                 'lista as variaveis {{X}} da ultima saida'],
+    [':fill A=1 B=2',         'preenche variaveis e copia'],
+    [':model',                'mostra o modelo que o servidor fixou'],
+    [':lang auto|pt|en',      'idioma da saida'],
+    [':key [token]',          'token de acesso do servidor'],
+    [':health',               'estado do ollama, do modelo e do token'],
+    [':pre [nome|off]',       'preset de alvo (pula as perguntas)'],
+    [':export',               'salva em md / AGENTS.md / json / txt'],
+    [':copy',                 'copia a ultima saida'],
+    [':reset',                'esquece modelo, idioma, token e historico locais'],
+    [':clear',                'limpa a tela'],
+  ];
+
+  function local(cmd) {
+    const [name, ...rest] = cmd.slice(1).split(/\s+/);
+    const arg = rest.join(' ');
+    switch (name) {
+      case 'pre':
+        if (!arg) { text('[pre] ativo: ' + (preset || 'nenhum') + ' · opcoes: ' + Object.keys(PRESETS).join(' '), 'sys'); return true; }
+        if (arg === 'off' || arg === '-') { preset = null; text('[pre] desligado', 'ok'); return true; }
+        if (!PRESETS[arg]) { text('[pre] desconhecido: ' + arg, 'err'); return true; }
+        preset = arg;
+        text('[pre] ' + arg + ' — perguntas de tipo/plataforma puladas', 'ok');
+        return true;
+      case 'export':
+        exportar();
+        return true;
+      case 'help':
+        for (const [c, d] of help) text('  ' + c.padEnd(22) + d, 'sys');
+        return true;
+      case 'clear':
+        screen.textContent = '';
+        return true;
+      case 'copy':
+        doCopy();
+        return true;
+      case 'health':
+        health(true);
+        return true;
+      case 'key':
+        if (!arg) { text('[key] ' + (KEY() ? 'token configurado' : 'nenhum token'), 'sys'); return true; }
+        if (arg === 'off' || arg === '-') { localStorage.removeItem('pu.key'); text('[key] removido', 'ok'); return true; }
+        localStorage.setItem('pu.key', arg);
+        text('[key] token salvo neste navegador', 'ok');
+        return true;
+      case 'vars': {
+        const vs = (lastCheck && lastCheck.vars) || [];
+        if (!vs.length) { text('[vars] nenhuma variavel na ultima saida', 'warn'); return true; }
+        text('[vars] ' + vs.map((v) => '{{' + v + '}}').join('  '), 'sys');
+        text('[vars] preencha com: :fill ' + vs[0] + '=valor', 'sys');
+        return true;
+      }
+      case 'fill': {
+        if (!lastOut) { text('[fill] nada na ultima saida', 'warn'); return true; }
+        if (!arg) { text('[fill] uso: :fill CHAVE=valor OUTRA=valor', 'warn'); return true; }
+        let out = lastOut;
+        let n = 0;
+        for (const par of arg.split(/\s+/)) {
+          const k = par.indexOf('=');
+          if (k < 1) continue;
+          const key = par.slice(0, k);
+          const val = par.slice(k + 1);
+          const re = new RegExp('\\{\\{\\s*' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\}\\}', 'g');
+          const antes = out;
+          out = out.replace(re, val);
+          if (out !== antes) n++;
+        }
+        if (!n) { text('[fill] nenhuma chave encontrada', 'warn'); return true; }
+        lastOut = out;
+        doCopy(out);
+        return true;
+      }
+      case 'fix':
+        if (!lastPrompt) { text('[fix] nada para corrigir', 'warn'); return true; }
+        if (!lastCheck || !lastCheck.missing.length) { text('[fix] ultima saida ja esta completa', 'ok'); return true; }
+        text('[fix] refazendo com: ' + lastCheck.missing.join(', '), 'sys');
+        send(lastPrompt, { mode: 'repair', missing: lastCheck.missing, platform: lastPlatAnswer || 'auto' });
+        return true;
+      case 'arena':
+        if (!arg) { text('[arena] uso: :arena <texto bruto>', 'warn'); return true; }
+        arena(arg);
+        return true;
+      case 'reset':
+        ['pu.model', 'pu.lang', 'pu.hist', 'pu.key'].forEach((k) => localStorage.removeItem(k));
+        model = ''; lang = ''; hist.length = 0; hPos = 0;
+        mLang.textContent = 'auto';
+        text('[reset] estado local zerado', 'ok');
+        return true;
+      case 'model':
+        text('[model] definido pelo servidor; a interface nao troca', 'sys');
+        return true;
+      case 'lang': {
+        if (!arg) { text('[lang] atual: ' + (lang || 'auto') + ' · opcoes: auto pt en', 'sys'); return true; }
+        if (!['auto', 'pt', 'en'].includes(arg)) { text('[lang] valor invalido: ' + arg, 'err'); return true; }
+        lang = arg === 'auto' ? '' : arg;
+        localStorage.setItem('pu.lang', lang);
+        mLang.textContent = lang || 'auto';
+        text('[lang] saida = ' + (lang || 'auto'), 'ok');
+        return true;
+      }
+      default:
+        text('[shell] comando desconhecido: ' + name, 'err');
+        return true;
+    }
+  }
+
+  // ---------- export ----------
+  function exportar() {
+    if (!lastOut) { text('[export] nada para exportar', 'warn'); return; }
+    awaiting = { cmd: '', step: 'export' };
+    text('[export] formato: 1=md  2=AGENTS.md  3=json  4=custom instructions (chatgpt)  5=txt', 'sys');
+  }
+
+  function baixarFormato(escolha) {
+    awaiting = null;
+    const base = (lastPrompt || 'prompt').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase().slice(0, 40) || 'prompt';
+    const quando = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const baixar = (nome, texto) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+      a.download = nome;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    if (escolha === '2') baixar('AGENTS.md', lastOut);
+    else if (escolha === '3') baixar(base + '-' + quando + '.json', JSON.stringify({ prompt: lastPrompt, artefato: lastOut, check: lastCheck }, null, 2));
+    else if (escolha === '4') {
+      const corte = Math.floor(lastOut.length / 2);
+      const texto = '=== CAMPO 1 (o que a IA deve fazer) ===\n' + lastOut.slice(0, corte) +
+                    '\n\n=== CAMPO 2 (como responder) ===\n' + lastOut.slice(corte);
+      baixar('custom-instructions-' + quando + '.txt', texto);
+    } else if (escolha === '1') baixar(base + '-' + quando + '.md', lastOut);
+    else baixar(base + '-' + quando + '.txt', lastOut);
+    text('[export] baixado', 'ok');
+  }
+
+  // ---------- copiar ----------
+  async function doCopy(txt) {
+    const src = txt || lastOut;
+    if (!src) { text('[copy] nada para copiar', 'warn'); return; }
+    try {
+      await navigator.clipboard.writeText(src);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = src;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    text('[copy] ' + src.length + ' bytes na area de transferencia', 'ok');
+  }
+
+  // ---------- echo ----------
+  function echo(cmd) {
+    const d = line();
+    const p = document.createElement('span'); p.className = 'ps'; p.textContent = 'root@architect:~# ';
+    const c = document.createElement('span'); c.className = 'cmd'; c.textContent = cmd;
+    d.append(p, c);
+    scroll(true);
+  }
+
+  function paint(outLn) {
+    // o 3B às vezes prefixa o corpo com "write:"; tira isso do artefato
+    const t = outLn.textContent;
+    outLn.textContent = t;
+    if ((t.match(/```/g) || []).length % 2 === 1) outLn.textContent = t.replace(/\s+$/, '') + '\n```';
+    lastOut = outLn.textContent;
+    outLn.innerHTML = outLn.textContent
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/^(##\s.*)$/gm, '<span class="h">$1</span><span class="b"></span>');
+  }
+
+  // ---------- envio ----------
+  const PLATS = { '1': 'pc', '2': 'android', '3': 'ios', '4': 'console', '5': 'web',
+                  p: 'pc', pc: 'pc', m: 'android', mobile: 'android', i: 'ios',
+                  c: 'console', w: 'web', '': 'auto' };
+
+  const TARGETS = { '1': 'chatgpt', '2': 'claude', '3': 'codex', '4': 'gemini', '5': 'generic',
+                    g: 'chatgpt', c: 'claude', x: 'codex', m: 'gemini', gen: 'generic' };
+  const TARGET_NOME = { chatgpt: 'ChatGPT', claude: 'Claude', codex: 'Codex', gemini: 'Gemini', generic: 'genérico' };
+
+  function enviarComPreset(cmd) {
+    const p = PRESETS[preset];
+    const texto = p.pre + '\n' + cmd;
+    if (p.k === 'jb') { text('[pre] ' + preset + ' · jailbreak ' + p.tg, 'sys'); send(texto, { kind: 'jb', target: p.tg, platform: 'auto' }); return; }
+    text('[pre] ' + preset + ' · ' + p.p, 'sys');
+    send(texto, { platform: p.p });
+  }
+
+  function perguntarTipo(cmd) {
+    echo(cmd);
+    if (/\b(jailbreak|jb|persona|system prompt)\b/i.test(cmd)) {
+      text('[tipo] jailbreak (detectado no texto)', 'sys');
+      perguntarAlvo(cmd);
+      return;
+    }
+    awaiting = { cmd, step: 'tipo' };
+    text('[?] tipo: 1=prompt  2=jailbreak', 'sys');
+  }
+
+  function perguntarPlataforma(cmd) {
+    awaiting = { cmd, step: 'plat' };
+    text('[?] plataforma do alvo: 1=pc  2=mobile  3=ios  4=console  5=web   Enter=detectar', 'sys');
+  }
+
+  function perguntarAlvo(cmd) {
+    awaiting = { cmd, step: 'alvo' };
+    text('[?] alvo do jailbreak: 1=ChatGPT  2=Claude  3=Codex  4=Gemini  5=genérico', 'sys');
+  }
+
+  async function responder(resposta) {
+    const r = resposta.toLowerCase().trim();
+    const { cmd, step } = awaiting;
+
+    if (step === 'tipo') {
+      if (r === '2' || r === 'jb' || r === 'j') {
+        text('[tipo] jailbreak', 'sys');
+        perguntarAlvo(cmd);
+        return;
+      }
+      if (r !== '' && r !== '1' && r !== 'p' && r !== 'prompt') {
+        text('[tipo] invalido — 1=prompt  2=jailbreak', 'warn');
+        return;
+      }
+      text('[tipo] prompt', 'sys');
+      perguntarPlataforma(cmd);
+      return;
+    }
+
+    if (step === 'plat') {
+      const plataforma = PLATS[r] || 'auto';
+      lastPlatAnswer = plataforma;
+      awaiting = null;
+      text('[plat] escolhido: ' + plataforma, 'sys');
+      await send(cmd, { platform: plataforma });
+      return;
+    }
+
+    if (step === 'export') { baixarFormato(r); return; }
+
+    const alvo = TARGETS[r] || 'generic';
+    awaiting = null;
+    text('[alvo] ' + TARGET_NOME[alvo], 'sys');
+    await send(cmd, { kind: 'jb', target: alvo, platform: 'auto' });
+  }
+
+  async function send(cmd, opt = {}) {
+    if (opt.mode) echo(':fix -> ' + cmd);
+    if (opt.kind === 'jb') text('[jb] alvo: ' + (opt.target || 'generic'), 'sys');
+    if (!opt.mode) {
+      hist.push(cmd);
+      if (hist.length > 60) hist.shift();
+      localStorage.setItem('pu.hist', JSON.stringify(hist));
+      hPos = hist.length;
+      lastPrompt = cmd;
+    }
+
+    busy = true;
+    tecla();
+    abort = new AbortController();
+    const t0 = performance.now();
+    let got = 0;
+    let finalText = null;
+    let lastPlat = null;
+
+    const upLn = text(`[up] canal aberto · lang=${lang || 'auto'}${opt.mode ? ' · modo=repair' : ''} · ${stamp()}`, 'meta');
+    upLn.innerHTML = upLn.textContent;
+
+    const outLn = line('out');
+    const live = line('live dots');
+    const setLive = (msg, cls) => {
+      live.className = 'ln ' + (cls || 'live');
+      live.textContent = msg;
+      scroll(false);
+    };
+    setLive('[status] na fila');
+
+    try {
+      await runStream({
+        prompt: cmd,
+        model,
+        mode: opt.mode,
+        missing: opt.missing,
+        platform: opt.platform,
+        kind: opt.kind,
+        target: opt.target,
+        signal: abort.signal,
+        onModel: (m) => {
+          if (m === model) return;
+        },
+          onStatus: (fase) => setLive('[status] ' +
+            (fase === 'repairing' ? 'completando secoes que faltaram' : fase), 'live dots'),
+        onToken: (t) => {
+          got += t.length;
+          outLn.textContent += t;
+          live.className = 'ln live';
+          live.textContent = `[status] escrevendo — ${got} bytes`;
+          scroll(false);
+        },
+        onDetect: (d) => { lastPlat = d; },
+        onFinal: (txt) => { finalText = txt; },
+        onCheck: (c) => { lastCheck = c; },
+        onDone: (d) => {
+          const s = ((performance.now() - t0) / 1000).toFixed(1);
+          if (d.truncated) setLive(`[cortado] tempo limite · ${d.chars} bytes em ${s}s (use :fix se faltou secao)`, 'warn');
+          else setLive(`[ok] ${d.chars} bytes em ${s}s · ${stamp()}`, 'ok');
+        },
+      });
+
+      if (!got) setLive('[vazio] modelo nao devolveu nada', 'warn');
+      if (lastPlat) text(`[plat] detectado: ${lastPlat.platform}` +
+        (lastPlat.hits && lastPlat.hits.length ? ' (' + lastPlat.hits.join(', ') + ')' : ''), 'sys');
+      if (finalText !== null) outLn.textContent = finalText;
+      paint(outLn);
+
+      if (got) somFim();
+      if (lastCheck && lastCheck.kind === 'jb') {
+        const cls = lastCheck.ok ? 'ok' : 'warn';
+        text(`[check] jb · ${lastCheck.score} linhas · cerca ${lastCheck.closed ? 'ok' : 'ABERTA'}` +
+             ` · marcador ${lastCheck.marker ? 'sim' : 'NAO'} · banimentos ${lastCheck.bans ? 'sim' : 'NAO'}` +
+             ` · invariante ${lastCheck.invariant ? 'sim' : 'NAO'}`, cls);
+      } else if (lastCheck) {
+        const faltando = lastCheck.missing.length ? ' · faltou: ' + lastCheck.missing.join(', ') : '';
+        const cls = lastCheck.ok ? 'ok' : 'warn';
+        text(
+          `[check] ${lastCheck.score}/${lastCheck.total} secoes · cerca ${lastCheck.closed ? 'ok' : 'ABERTA'} · PoC ${lastCheck.poc ? 'sim' : 'NAO'}${faltando}`,
+          cls
+        );
+        if (lastCheck.vars.length) text('[vars] ' + lastCheck.vars.map((v) => '{{' + v + '}}').join('  '), 'sys');
+        if (lastCheck.empty && lastCheck.empty.length) text('[check] secao vazia: ' + lastCheck.empty.join(', ') + ' (cabeçalho sem corpo)', 'warn');
+        if (lastCheck.removed) text(`[check] ${lastCheck.removed} linha(s) de eco da instrucao removida(s)`, 'sys');
+        if (lastCheck.stub) text('[check] PoC parece stub (TODO / Implementation goes here)', 'warn');
+        if (lastCheck.echoed) text('[check] cabecalho ecoou a instrucao em vez de escrever conteudo', 'warn');
+        if (!lastCheck.ok) text('[check] corrigir com :fix', 'warn');
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') setLive('[abort] interrompido pelo usuario', 'warn');
+      else if (String(e.message).includes('token')) setLive('[erro] token invalido — use :key <token>', 'err');
+      else { setLive('[erro] ' + e.message, 'err'); tecla(); setTimeout(somErro, 90); }
+      paint(outLn);
+    } finally {
+      busy = false;
+      abort = null;
+      text('');
+    }
+  }
+
+  // ---------- arena ----------
+  const rotulo = (m) => 'modelo ' + (m === (window.__models || [])[0] ? 'A' : 'B');
+
+  async function arena(cmd) {
+    const av = (window.__models || []).slice(0, 2);
+    if (av.length < 2) { text('[arena] preciso de 2 modelos instalados', 'warn'); return; }
+    echo(':arena ' + cmd);
+    busy = true;
+    abort = new AbortController();
+    const t0 = performance.now();
+
+    const jobs = av.map((m) => {
+      const bloco = line('out');
+      let n = 0;
+      const t = performance.now();
+      return runStream({
+        prompt: cmd,
+        model: m,
+        forceModel: true,
+        signal: abort.signal,
+        onToken: (s) => { n += s.length; bloco.textContent += s; scroll(false); },
+      })
+        .then(() => ({ m, n, s: (performance.now() - t) / 1000, bloco }))
+        .catch((e) => ({ m, n, err: e.message, bloco }));
+    });
+
+    text('[arena] modelo A  vs  modelo B', 'sys');
+    const res = await Promise.all(jobs);
+    for (const r of res) {
+      const head = line('meta');
+      head.textContent = `[arena] ${rotulo(r.m)} — ${r.n} bytes em ${r.s ? r.s.toFixed(1) : '?'}s${r.err ? ' · erro: ' + r.err : ''}`;
+      paint(r.bloco);
+      screen.insertBefore(head, r.bloco);
+    }
+    text(`[arena] total ${((performance.now() - t0) / 1000).toFixed(1)}s`, 'ok');
+    text('');
+    busy = false;
+    abort = null;
+  }
+
+  // ---------- teclado ----------
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const v = input.value.trim();
+      if (awaiting) { responder(input.value.trim()); input.value = ''; return; }
+      if (!v) { echo(''); return; }
+      input.value = '';
+      if (busy && !v.startsWith(':')) { text('[busy] aguarde a geracao atual (Ctrl+C aborta)', 'warn'); input.value = v; return; }
+      if (v.startsWith(':')) { echo(v); local(v); text(''); return; }
+      if (preset) { enviarComPreset(v); return; }
+      perguntarTipo(v);
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      if (hPos > 0) { hPos--; input.value = hist[hPos] || ''; e.preventDefault(); }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      if (hPos < hist.length - 1) { hPos++; input.value = hist[hPos] || ''; e.preventDefault(); }
+      else { hPos = hist.length; input.value = ''; e.preventDefault(); }
+      return;
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); screen.textContent = ''; return; }
+    if (e.ctrlKey && e.key.toLowerCase() === 'c' && !input.selectionStart && !input.value) {
+      if (abort) abort.abort();
+      else text('root@architect:~# ^C', 'sys');
+    }
+  });
+
+  document.getElementById('btnCopy').addEventListener('click', () => doCopy());
+  document.getElementById('btnClear').addEventListener('click', () => { screen.textContent = ''; input.focus(); });
+  document.body.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON' && window.getSelection().toString() === '') input.focus();
+  });
+
+  health(false);
+  setInterval(() => health(false), 30000);
+  input.focus();
+})();
+</script>
+</body>
+</html>

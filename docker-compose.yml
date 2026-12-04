@@ -1,0 +1,71 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: pu-ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: "30m"
+      OLLAMA_NUM_PARALLEL: "2"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_FLASH_ATTENTION: "1"
+    volumes:
+      - ollama:/root/.ollama
+    networks: [pu]
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    # GPU: descomente para placas NVIDIA com nvidia-container-toolkit instalado
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  api:
+    build: .
+    container_name: pu-api
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_URL: "http://ollama:11434"
+      UPGRADER_MODEL: "${UPGRADER_MODEL:-llama3:8b-instruct-uncensored}"
+      UPGRADER_NUM_CTX: "8192"
+      UPGRADER_MAX_TOKENS: "1800"
+      UPGRADER_TEMPERATURE: "0.65"
+      UPGRADER_MAX_CONCURRENCY: "2"
+      LOG_LEVEL: "INFO"
+    ports:
+      # só loopback — exponha via nginx/caddy na frente
+      - "127.0.0.1:8000:8000"
+    networks: [pu]
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+
+  # baixa o modelo uma vez e sai
+  pull:
+    image: ollama/ollama:latest
+    container_name: pu-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: "http://ollama:11434"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull ${UPGRADER_MODEL:-llama3:8b-instruct-uncensored}"]
+    networks: [pu]
+    restart: "no"
+
+networks:
+  pu:
+    driver: bridge
+
+volumes:
+  ollama:
